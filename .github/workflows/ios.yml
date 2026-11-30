@@ -63,6 +63,7 @@ jobs:
         # the IPA ships no game data — the player copies their own copy into
         # the app on first start, as the Luigi's Mansion iOS build does.
         run: |
+          set -o pipefail
           mkdir -p "$RUNNER_TEMP/gamedata" "$RUNNER_TEMP/out"
           {
             gh release download codegen-data --repo "$DATA_REPO" -p 'default.xex' -p 'default.xexp' -p 'SHA256SUMS' -D "$RUNNER_TEMP/gamedata" --clobber
@@ -73,6 +74,7 @@ jobs:
 
       - name: Stage the assets for codegen
         run: |
+          set -o pipefail
           {
             mkdir -p app/assets
             cp "$RUNNER_TEMP/gamedata/default.xex" app/assets/default.xex
@@ -100,9 +102,14 @@ jobs:
         # fork's WMV3 overlay — the CMake source list compiles the WMV3/VC-1
         # files, and the overlay is what turns those decoders on.
         run: |
+          set -o pipefail
           {
             cd sdk/thirdparty/FFmpeg
-            ./configure --arch=aarch64 --target-os=darwin \
+            # configure is not executable in the git checkout — run it
+            # through bash. (Without this the step "succeeds" while writing
+            # nothing: the pipe to tee masks the 126 without pipefail.)
+            rm -f config.h
+            bash ./configure --arch=aarch64 --target-os=darwin \
               --disable-everything --disable-programs --disable-all \
               --disable-autodetect --disable-iconv --disable-zlib \
               --enable-avcodec --enable-avutil --enable-avformat \
