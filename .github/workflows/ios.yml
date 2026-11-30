@@ -64,17 +64,21 @@ jobs:
         # the app on first start, as the Luigi's Mansion iOS build does.
         run: |
           mkdir -p "$RUNNER_TEMP/gamedata" "$RUNNER_TEMP/out"
-          gh release download codegen-data --repo "$DATA_REPO" -p 'default.xex' -p 'default.xexp' -p 'SHA256SUMS' -D "$RUNNER_TEMP/gamedata" --clobber
-          ls -lh "$RUNNER_TEMP/gamedata"
-          cd "$RUNNER_TEMP/gamedata"
-          shasum -a 256 -c SHA256SUMS
+          {
+            gh release download codegen-data --repo "$DATA_REPO" -p 'default.xex' -p 'default.xexp' -p 'SHA256SUMS' -D "$RUNNER_TEMP/gamedata" --clobber
+            ls -lh "$RUNNER_TEMP/gamedata"
+            cd "$RUNNER_TEMP/gamedata"
+            shasum -a 256 -c SHA256SUMS
+          } 2>&1 | tee "$RUNNER_TEMP/out/01-get-codegen-inputs.log"
 
       - name: Stage the assets for codegen
         run: |
-          mkdir -p app/assets
-          cp "$RUNNER_TEMP/gamedata/default.xex" app/assets/default.xex
-          cp "$RUNNER_TEMP/gamedata/default.xexp" app/assets/default.xexp
-          ls -lh app/assets/default.xex app/assets/default.xexp
+          {
+            mkdir -p app/assets
+            cp "$RUNNER_TEMP/gamedata/default.xex" app/assets/default.xex
+            cp "$RUNNER_TEMP/gamedata/default.xexp" app/assets/default.xexp
+            ls -lh app/assets/default.xex app/assets/default.xexp
+          } 2>&1 | tee "$RUNNER_TEMP/out/02-stage-assets.log"
 
       - name: Tools (Xcode, Ninja, Python)
         run: |
@@ -186,10 +190,18 @@ jobs:
       - name: Deliver to the private data repository
         if: always()
         run: |
-          cd "$RUNNER_TEMP/out" 2>/dev/null || exit 0
+          mkdir -p "$RUNNER_TEMP/out"
+          cd "$RUNNER_TEMP/out"
           ok="${{ job.status }}"
           title="iOS build ${{ github.run_number }}"
           [ "$ok" = "success" ] || title="$title - FAILED (build log only)"
+          {
+            echo "run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "sha: ${GITHUB_SHA}"
+            echo "result: ${{ job.status }}"
+            echo "configure: ${{ steps.configure.outcome }}"
+            echo "build: ${{ steps.build.outcome }}"
+          } > summary.txt
           gh release create "$TAG" --repo "$DATA_REPO" --title "$title" \
             --notes "From ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}, run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. Codegen + shader dump + iOS configure/build logs are here; the IPA (when the build passes) is unsigned — install with SideStore, AltStore, Sideloadly or LiveContainer." \
             ./*
