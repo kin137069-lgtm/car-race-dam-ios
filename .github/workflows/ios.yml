@@ -90,6 +90,28 @@ jobs:
           cmake --version | head -1
           ninja --version
 
+      - name: FFmpeg headers (configure in the tree)
+        # The SDK builds FFmpeg from source, but its generated headers
+        # (config.h, libavutil/avconfig.h, ffversion.h) are NOT in git — the
+        # developer's machine has them untracked from a configure run. A
+        # fresh clone fails on 'config.h file not found'. Generate them here
+        # with the same flags the checked-in config_macos_aarch64.h was made
+        # with (native build, so no --enable-cross-compile), then append the
+        # fork's WMV3 overlay — the CMake source list compiles the WMV3/VC-1
+        # files, and the overlay is what turns those decoders on.
+        run: |
+          {
+            cd sdk/thirdparty/FFmpeg
+            ./configure --arch=aarch64 --target-os=darwin \
+              --disable-everything --disable-programs --disable-all \
+              --disable-autodetect --disable-iconv --disable-zlib \
+              --enable-avcodec --enable-avutil --enable-avformat \
+              --enable-decoder=xmaframes --enable-demuxer=wav
+            cat config_masseffect_wmv3.h >> config.h
+            ls -lh config.h libavutil/avconfig.h ffversion.h
+            grep -c "CONFIG_WMV3_DECODER 1" config.h
+          } 2>&1 | tee "$RUNNER_TEMP/out/03-ffmpeg-configure.log"
+
       - name: Host rexglue (the code generator, for this Mac)
         run: |
           cmake -S sdk -B out/host -G Ninja -DCMAKE_BUILD_TYPE=Release \
