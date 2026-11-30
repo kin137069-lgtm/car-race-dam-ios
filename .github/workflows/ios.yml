@@ -1,0 +1,200 @@
+# car.race.dam — iPhone / iPad build (unsigned IPA).
+#
+# Two repositories (the Luigi's Mansion iOS build's design):
+#  - this one (a fork of the Switch recompilation; may be public) holds only
+#    source code and runs this workflow;
+#  - a PRIVATE data repository (repository variable GAME_DATA_REPO, e.g.
+#    kin137069-lgtm/car-race-dam-ios-data) holds the game data (release
+#    "game-data": the extracted disc + title update 2, split into 1.5 GB tar
+#    parts) and receives the finished IPA and the full build log (release
+#    "ios-<run number>"). It never runs Actions.
+# Secret GAME_DATA_TOKEN: a token with Contents read/write on the data
+# repository only (the connected account's token is stored here for now; swap
+# it for a fine-grained PAT scoped to the data repository only when one exists).
+#
+# Pipeline (one job, in order):
+#   1. host rexglue (the code generator, built for the Mac with clang);
+#   2. codegen on the real default.xex + title update 2 (macOS codegen is the
+#      big unproven step — the port's docs describe it on Windows);
+#   3. post-codegen passes (tools/post_codegen.py);
+#   4. shader dump (Renut's translator input, out/renut_shader_dump);
+#   5. iOS cross-build (arm64, iphoneos SDK, Metal back end, SDL3) and an
+#      unsigned IPA in Payload/.
+# Nothing derived from the game goes into this repository: no artifacts, no
+# releases, and the public log shows no generated code (compiler messages
+# from it are counted, not printed).
+name: iOS IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 150
+    env:
+      DATA_REPO: ${{ vars.GAME_DATA_REPO }}
+      GH_TOKEN: ${{ secrets.GAME_DATA_TOKEN }}
+      TAG: ios-${{ github.run_number }}
+    steps:
+      - name: Check the data repository
+        run: |
+          if [ -z "$DATA_REPO" ] || [ -z "$GH_TOKEN" ]; then
+            echo "::error::Set the repository variable GAME_DATA_REPO and the secret GAME_DATA_TOKEN."
+            exit 1
+          fi
+          vis=$(gh repo view "$DATA_REPO" --json visibility -q .visibility)
+          echo "data repository visibility: $vis"
+          if [ "$vis" != "PRIVATE" ]; then
+            echo "::error::The data repository must be private: it holds your game data and the IPA."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Get the game data (private data repository)
+        run: |
+          mkdir -p "$RUNNER_TEMP/gamedata" "$RUNNER_TEMP/out"
+          gh release download game-data --repo "$DATA_REPO" -p 'game-data.tar.*' -D "$RUNNER_TEMP/gamedata" --clobber
+          ls -lh "$RUNNER_TEMP/gamedata"
+          cd "$RUNNER_TEMP/gamedata"
+          got=$(cat game-data.tar.00 game-data.tar.01 game-data.tar.02 game-data.tar.03 | shasum -a 256 | cut -d' ' -f1)
+          want=$(cut -d' ' -f1 game-data.tar.sha256)
+          echo "game-data.tar SHA-256: $got (expected $want)"
+          [ "$got" = "$want" ] || { echo "::error::game-data.tar SHA-256 mismatch"; exit 1; }
+          cat game-data.tar.00 game-data.tar.01 game-data.tar.02 game-data.tar.03 > game-data.tar
+          tar -xf game-data.tar
+          echo "disc files: $(find disc -type f | wc -l), TU2 files: $(find tu2 -type f | wc -l)"
+          test -f disc/default.xex && test -f tu2/default.xexp || { echo "::error::game data is missing default.xex or default.xexp"; exit 1; }
+
+      - name: Stage the assets for codegen
+        run: |
+          mkdir -p app/assets
+          cp -R "$RUNNER_TEMP/gamedata/disc/." app/assets/
+          cp "$RUNNER_TEMP/gamedata/tu2/default.xexp" app/assets/default.xexp
+          ls -lh app/assets/default.xex app/assets/default.xexp
+          echo "assets files: $(find app/assets -type f | wc -l)"
+
+      - name: Tools (Xcode, Ninja, Python)
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app
+          xcodebuild -version
+          brew list ninja >/dev/null 2>&1 || brew install ninja
+          python3 -m venv .venv
+          .venv/bin/pip install -q xxhash Pillow
+          cmake --version | head -1
+          ninja --version
+
+      - name: Host rexglue (the code generator, for this Mac)
+        run: |
+          cmake -S sdk -B out/host -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+            > "$RUNNER_TEMP/out/host-build.log" 2>&1 || { tail -n 100 "$RUNNER_TEMP/out/host-build.log"; exit 1; }
+          cmake --build out/host --target rexglue -j \
+            >> "$RUNNER_TEMP/out/host-build.log" 2>&1 || { tail -n 100 "$RUNNER_TEMP/out/host-build.log"; exit 1; }
+          REXGLUE=$(find sdk/out -name rexglue -type f | head -1)
+          test -n "$REXGLUE" || { echo "::error::rexglue binary not found"; exit 1; }
+          echo "REXGLUE=$REXGLUE" >> "$GITHUB_ENV"
+          ls -lh "$REXGLUE"
+
+      - name: Codegen (default.xex + title update 2)
+        run: |
+          mkdir -p out
+          log="$RUNNER_TEMP/out/codegen.log"
+          cd app
+          REXGLUE_DUMP_IMAGE="$GITHUB_WORKSPACE/out/renut_image.bin" \
+            "$GITHUB_WORKSPACE/$REXGLUE" codegen renut_manifest.toml > "$log" 2>&1 || { tail -n 80 "$log"; exit 1; }
+          tail -n 10 "$log"
+          echo "generated files: $(find generated -type f | wc -l)"
+          test -f generated/rexglue.cmake && test -f generated/sources.cmake || { echo "::error::codegen produced no generated/rexglue.cmake"; exit 1; }
+
+      - name: Post-codegen passes
+        run: |
+          .venv/bin/python tools/post_codegen.py > "$RUNNER_TEMP/out/post-codegen.log" 2>&1 || { tail -n 80 "$RUNNER_TEMP/out/post-codegen.log"; exit 1; }
+          tail -n 10 "$RUNNER_TEMP/out/post-codegen.log"
+
+      - name: Shader dump (Renut's translator input)
+        run: |
+          img=out/default_image.bin
+          test -f "$img" || img=out/renut_image.bin
+          echo "shader image: $img ($(stat -f %z "$img") bytes)"
+          .venv/bin/python tools/renut_shader_dump.py --image "$img" --out out/renut_shader_dump \
+            > "$RUNNER_TEMP/out/shader-dump.log" 2>&1 || { tail -n 50 "$RUNNER_TEMP/out/shader-dump.log"; exit 1; }
+          echo "shader containers: $(find out/renut_shader_dump -type f | wc -l)"
+          tail -n 10 "$RUNNER_TEMP/out/shader-dump.log"
+
+      - name: Configure (iOS arm64, Metal)
+        id: configure
+        continue-on-error: true
+        run: |
+          # The iOS app build is new (the port's docs describe Windows/Switch);
+          # this step is a probe for now: its log says what the iOS platform
+          # layer still needs. The build step below runs only if it passes.
+          sdk=$(xcrun --sdk iphoneos --show-sdk-path)
+          echo "iPhone SDK: $sdk"
+          cmake -S app -B app/out/ios -G Ninja \
+            -DCMAKE_FIND_ROOT_PATH="$sdk" \
+            -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY \
+            -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY \
+            -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY \
+            -DCMAKE_FIND_ROOT_PATH_MODE_PROGRAM=NEVER \
+            -DCMAKE_DISABLE_FIND_PACKAGE_PkgConfig=ON \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_SYSROOT=iphoneos \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DREXGLUE_PLATFORM_IOS=ON \
+            -DREXSDK_DIR="$PWD/sdk" \
+            -DPython3_EXECUTABLE="$PWD/.venv/bin/python" \
+            > "$RUNNER_TEMP/out/ios-configure.log" 2>&1
+          echo "configure exit status $?"
+          tail -n 60 "$RUNNER_TEMP/out/ios-configure.log"
+
+      - name: Build (iOS arm64)
+        id: build
+        if: steps.configure.outcome == 'success'
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          log="$RUNNER_TEMP/out/ios-build.log"
+          set +e
+          cmake --build app/out/ios --target renut -j > "$log" 2>&1
+          status=$?
+          set -e
+          gen=$(grep -c "generated/" "$log" || true)
+          echo "build exit status $status; $gen log lines mention generated game code (see the private build log)"
+          grep -E "(error|warning):|FAILED:|Error [0-9]+" "$log" | grep -v "generated/" | head -300 || true
+          tail -5 "$log" | grep -v "generated/" || true
+          exit $status
+
+      - name: Package the IPA
+        if: steps.build.outcome == 'success'
+        run: |
+          app=$(find app/out/ios -maxdepth 2 -name "car-race-dam.app" -type d | head -1)
+          test -n "$app" || { echo "::error::car-race-dam.app not found"; exit 1; }
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" -c "Print :CFBundleShortVersionString" "$app/Info.plist"
+          file "$app/car-race-dam"
+          du -sh "$app"
+          cd "$RUNNER_TEMP"
+          rm -rf Payload && mkdir Payload
+          cp -R "$GITHUB_WORKSPACE/$app" Payload/
+          zip -qry "out/car-race-dam-ios-${{ github.run_number }}.ipa" Payload
+          cp "$GITHUB_WORKSPACE/app/ios/car-race-dam.entitlements" out/
+          ls -lh out
+
+      - name: Deliver to the private data repository
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/out" 2>/dev/null || exit 0
+          ok="${{ job.status }}"
+          title="iOS build ${{ github.run_number }}"
+          [ "$ok" = "success" ] || title="$title - FAILED (build log only)"
+          gh release create "$TAG" --repo "$DATA_REPO" --title "$title" \
+            --notes "From ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}, run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. Codegen + shader dump + iOS configure/build logs are here; the IPA (when the build passes) is unsigned — install with SideStore, AltStore, Sideloadly or LiveContainer." \
+            ./*
+          echo "Delivered to the private repository: release $TAG"

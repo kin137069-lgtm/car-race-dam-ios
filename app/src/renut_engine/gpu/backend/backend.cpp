@@ -17,6 +17,9 @@
 #if defined(_WIN32)
 #include <plume_d3d12.h>
 #endif
+#if defined(__APPLE__)
+#include <plume_metal.h>  // car-race-dam-ios (2026-11-30): the Metal back end
+#endif
 #if defined(__SWITCH__)
 #include <unistd.h>  // sbrk (QueryGpuMemory: the heap's room)
 extern "C" char *fake_heap_end;  // libnx: the end of the malloc heap (the SDK's __libnx_initheap sets it)
@@ -32,8 +35,9 @@ extern "C" char *fake_heap_end;  // libnx: the end of the malloc heap (the SDK's
 REXCVAR_DEFINE_STRING(renut_gpu_backend, "d3d12", "Nuts&Bolts/Graphics",
                       "Renderer backend: d3d12 or vulkan. Takes effect after a restart. "
                       "Non-Windows builds always use vulkan. banjo-nx: deko3d on the Switch, plume's deko3d "
-                      "back end (docs/deko3d-renderer.md); elsewhere it means vulkan.")
-    .allowed({"d3d12", "vulkan", "deko3d"})
+                      "back end (docs/deko3d-renderer.md); elsewhere it means vulkan. car-race-dam-ios: "
+                      "metal on iOS, plume's Metal back end.")
+    .allowed({"d3d12", "vulkan", "deko3d", "metal"})
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
 REXCVAR_DEFINE_BOOL(renut_gpu_dred, false, "Nuts&Bolts/Graphics",
                     "D3D12 device removed diagnostics (DRED breadcrumbs and page faults) for "
@@ -52,6 +56,9 @@ std::unique_ptr<RenderInterface> CreateVulkanInterface();
 #if defined(_WIN32)
 std::unique_ptr<RenderInterface> CreateD3D12Interface();
 #endif
+#if defined(__APPLE__)
+std::unique_ptr<RenderInterface> CreateMetalInterface();  // car-race-dam-ios: plume_metal.cpp
+#endif
 } // namespace plume
 
 namespace renut::gpu {
@@ -69,6 +76,9 @@ Backend ResolveBackend() {
   return Backend::Deko3D;
 #elif defined(PLUME_DEKO3D)
   return REXCVAR_GET(renut_gpu_backend) == "deko3d" ? Backend::Deko3D : Backend::Vulkan;
+#elif defined(__APPLE__)
+  // car-race-dam-ios: Metal on Apple platforms, Vulkan otherwise.
+  return REXCVAR_GET(renut_gpu_backend) == "metal" ? Backend::Metal : Backend::Vulkan;
 #else
   return Backend::Vulkan;
 #endif
@@ -279,12 +289,17 @@ Backend LatchBackend() {
 }  // namespace detail
 
 const char *BackendName(Backend backend) {
-  return backend == Backend::Vulkan ? "Vulkan" : backend == Backend::Deko3D ? "deko3d" : "D3D12";
+  return backend == Backend::Vulkan    ? "Vulkan"
+         : backend == Backend::Deko3D  ? "deko3d"
+         : backend == Backend::Metal   ? "Metal"
+                                       : "D3D12";
 }
 
 plume::RenderShaderFormat HostShaderFormat() {
   if (IsDeko3D())
     return plume::RenderShaderFormat::DEKO3D;
+  if (IsMetal())
+    return plume::RenderShaderFormat::METAL;
   return IsVulkan() ? plume::RenderShaderFormat::SPIRV : plume::RenderShaderFormat::DXIL;
 }
 
@@ -302,6 +317,12 @@ std::unique_ptr<plume::RenderInterface> CreateRenderInterface() {
       EnableDeviceRemovedDiagnostics();
     return plume::CreateD3D12Interface();
   }
+#endif
+#if defined(__APPLE__)
+  // car-race-dam-ios: the Metal back end (iOS). Its shaders are precompiled metallib
+  // blobs (RenderShaderFormat::METAL); see tools/metal_shaders.py.
+  if (IsMetal())
+    return plume::CreateMetalInterface();
 #endif
   if (REXCVAR_GET(renut_vulkan_debug_layers))
     EnableVulkanDebugLayers();
@@ -331,6 +352,10 @@ bool TextureCreated(const plume::RenderTexture *texture) {
 #if defined(_WIN32)
   if (!IsVulkan())
     return static_cast<const plume::D3D12Texture *>(texture)->d3d != nullptr;
+#endif
+#if defined(__APPLE__)
+  if (IsMetal())
+    return static_cast<const plume::MetalTexture *>(texture)->mtl != nullptr;
 #endif
   return static_cast<const plume::VulkanTexture *>(texture)->vk != VK_NULL_HANDLE;
 }
@@ -439,6 +464,20 @@ GpuMemoryUsage QueryGpuMemory(plume::RenderDevice *device) {
     return usage;
   }
 #endif
+#if defined(__APPLE__)
+  if (IsMetal()) {
+    // car-race-dam-ios: Metal reports the process's GPU working set; the budget is what the
+    // system lets the app use before it starts evicting (the texture rules' backstop, like
+    // deko3d's heap room on the Switch).
+    MTL::Device *mtl = static_cast<plume::MetalDevice *>(device)->mtl;
+    if (!mtl)
+      return usage;
+    usage.local_used = uint64_t(mtl->currentAllocatedSize());
+    usage.local_budget = uint64_t(mtl->recommendedMaxWorkingSetSize());
+    usage.valid = true;
+    return usage;
+  }
+#endif
   VmaAllocator allocator = static_cast<plume::VulkanDevice *>(device)->allocator;
   if (!allocator)
     return usage;
@@ -497,6 +536,10 @@ bool GraphicsPipelineCreated(const plume::RenderPipeline *pipeline) {
 #if defined(_WIN32)
   if (!IsVulkan())
     return static_cast<const plume::D3D12GraphicsPipeline *>(pipeline)->d3d != nullptr;
+#endif
+#if defined(__APPLE__)
+  if (IsMetal())
+    return static_cast<const plume::MetalGraphicsPipeline *>(pipeline)->state.renderPipelineState != nullptr;
 #endif
   return static_cast<const plume::VulkanGraphicsPipeline *>(pipeline)->vk != VK_NULL_HANDLE;
 }

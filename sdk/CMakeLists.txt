@@ -24,6 +24,7 @@ option(REXGLUE_ENABLE_FIDELITYFX "Enable optional AMD FidelityFX integration (ex
 option(REXGLUE_ENABLE_TRACY                "Enable Tracy profiler integration" ON)
 option(REXGLUE_ENABLE_PERF_COUNTERS        "Enable lightweight perf counter registry and overlay" ON)
 option(REXGLUE_PLATFORM_SWITCH             "Build for Nintendo Switch (devkitA64 + libnx; set by the toolchain file)" OFF)
+option(REXGLUE_PLATFORM_IOS                "Build for iOS (Xcode iphoneos SDK; set by the iOS preset)" OFF)
 # Propagate profiling defines globally (compiled out in Release)
 if(REXGLUE_ENABLE_TRACY)
     add_compile_definitions($<$<NOT:$<CONFIG:Release>>:REXGLUE_ENABLE_PROFILING>)
@@ -43,7 +44,15 @@ else()
     option(REXGLUE_USE_VULKAN "Enable Vulkan graphics backend" ON)
 endif()
 
-if(NOT REXGLUE_USE_D3D12 AND NOT REXGLUE_USE_VULKAN)
+if(REXGLUE_PLATFORM_IOS)
+    # car-race-dam-ios: iOS has neither D3D12 nor Vulkan; the renderer is
+    # plume's Metal back end (the Renut renderer), so the SDK's D3D12/Vulkan
+    # back ends are off and the "at least one backend" check does not apply.
+    set(REXGLUE_USE_D3D12 OFF CACHE BOOL "" FORCE)
+    set(REXGLUE_USE_VULKAN OFF CACHE BOOL "" FORCE)
+endif()
+
+if(NOT REXGLUE_PLATFORM_IOS AND NOT REXGLUE_USE_D3D12 AND NOT REXGLUE_USE_VULKAN)
     message(FATAL_ERROR "At least one graphics backend must be enabled (REXGLUE_USE_D3D12 or REXGLUE_USE_VULKAN)")
 endif()
 
@@ -187,6 +196,11 @@ elseif(UNIX AND NOT APPLE)
         set(REX_PLATFORM "linux-${REX_TARGET_PROCESSOR}")
     endif()
     add_compile_definitions(REX_PLATFORM_LINUX=1)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    # car-race-dam-ios: iOS (Xcode iphoneos SDK, arm64). CMAKE_SYSTEM_NAME is
+    # "iOS" and APPLE is true, so this branch must come before the macOS one.
+    set(REX_PLATFORM "ios-arm64")
+    add_compile_definitions(REX_PLATFORM_IOS=1)
 elseif(APPLE)
     if(REX_TARGET_PROCESSOR MATCHES "AMD64|x86_64")
         set(REX_PLATFORM "mac-amd64")
@@ -288,9 +302,10 @@ add_subdirectory(src/audio)
 add_subdirectory(src/graphics)
 add_subdirectory(src/system)
 add_subdirectory(src/kernel)
-if(NOT REXGLUE_PLATFORM_SWITCH)
+if(NOT REXGLUE_PLATFORM_SWITCH AND NOT REXGLUE_PLATFORM_IOS)
     # Host tools. Code generation runs on the PC; a Switch build compiles its
-    # output.
+    # output. An iOS cross-build does the same: the host rexglue is built by
+    # a separate macOS configure (the workflow's codegen job).
     add_subdirectory(src/codegen)
     add_subdirectory(src/rexglue)
 endif()

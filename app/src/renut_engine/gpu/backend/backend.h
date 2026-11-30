@@ -16,7 +16,8 @@
 namespace renut::gpu {
 
 // banjo-nx (2026-10-17): Deko3D, plume's deko3d back end on the Switch (docs/deko3d-renderer.md).
-enum class Backend { D3D12, Vulkan, Deko3D };
+// car-race-dam-ios (2026-11-30): Metal, plume's Metal back end on iOS (plume_metal.cpp, PLUME_IOS).
+enum class Backend { D3D12, Vulkan, Deko3D, Metal };
 
 // Resolved once from renut_gpu_backend on first call; stable afterwards, so a
 // change from the settings takes effect on the next start.
@@ -31,6 +32,8 @@ inline Backend ActiveBackend() {
 inline bool IsVulkan() { return ActiveBackend() == Backend::Vulkan; }
 // banjo-nx: the deko3d back end.
 inline bool IsDeko3D() { return ActiveBackend() == Backend::Deko3D; }
+// car-race-dam-ios: the Metal back end (iOS).
+inline bool IsMetal() { return ActiveBackend() == Backend::Metal; }
 // banjo-nx: Vulkan's way of binding (dynamic constant buffer sets, push constants, buffer device addresses,
 // specialization constants), which the deko3d back end takes too; D3D12 has root descriptors instead.
 inline bool UsesVulkanBindings() { return ActiveBackend() != Backend::D3D12; }

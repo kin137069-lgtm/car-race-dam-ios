@@ -1223,6 +1223,44 @@ if(REXGLUE_PLATFORM_SWITCH)
         ${RENUT_ICON_ARG})
 endif()
 
+# car-race-dam-ios: the iPhone build.
+if(REXGLUE_PLATFORM_IOS)
+    # The iPhone build's fixed settings compiled in (src/renut_app.h BuiltInConfig), and the player's
+    # blur_ios.toml, written into the app's Documents folder when it is missing (DefaultConfigFile).
+    # Same shape as the Switch block above, with the iOS tomls (app/blur_ios_defaults.toml,
+    # app/blur_ios.toml).
+    option(BLUR_BUILTIN_CONFIG "iOS: the fixed settings compiled in, the player's options in blur_ios.toml" ON)
+    if(BLUR_BUILTIN_CONFIG)
+        file(READ "${CMAKE_CURRENT_SOURCE_DIR}/blur_ios_defaults.toml" BLUR_BUILTIN_TEXT)
+        file(READ "${CMAKE_CURRENT_SOURCE_DIR}/blur_ios.toml" BLUR_PLAYER_TEXT)
+        configure_file("${CMAKE_CURRENT_SOURCE_DIR}/src/blur_builtin_config.h.in"
+                       "${CMAKE_CURRENT_BINARY_DIR}/builtin_config/blur_builtin_config.h" @ONLY)
+        target_include_directories(renut PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/builtin_config")
+        target_compile_definitions(renut PRIVATE BLUR_BUILTIN_CONFIG=1)
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+                     "${CMAKE_CURRENT_SOURCE_DIR}/blur_ios_defaults.toml"
+                     "${CMAKE_CURRENT_SOURCE_DIR}/blur_ios.toml")
+    endif()
+    # iOS app bundle (unsigned; installed with SideStore, AltStore, Sideloadly or LiveContainer).
+    target_sources(renut PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ios/LaunchScreen.storyboard")
+    set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/ios/LaunchScreen.storyboard"
+        PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    set_target_properties(renut PROPERTIES
+        OUTPUT_NAME "car-race-dam"
+        MACOSX_BUNDLE TRUE
+        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/ios/Info.plist"
+        MACOSX_BUNDLE_BUNDLE_NAME "car.race.dam"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "com.car-race-dam.ios"
+        XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "com.car-race-dam.ios"
+        XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED "NO")
+    # plume's Metal back end and SDL3's iOS platform need these frameworks.
+    target_link_libraries(renut PRIVATE
+        "-framework Metal" "-framework MetalKit" "-framework QuartzCore"
+        "-framework UIKit" "-framework Foundation" "-framework CoreGraphics"
+        "-framework CoreAudio" "-framework AudioToolbox" "-framework GameController"
+        "-framework AVFoundation")
+endif()
+
 # PC: line tables (CodeView) and a PDB, so the sampling profiler's addresses (nfsmw_perfil_pc) and crashes can be
 # named with llvm-symbolizer. Debug info only: the generated code is the same.
 if(WIN32)

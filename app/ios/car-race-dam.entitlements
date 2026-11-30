@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- car-race-dam-ios: the game needs more than the default ~2 GB jetsam
+	     limit on a 4 GB iPhone. These entitlements are only kept when the IPA
+	     is signed with a paid Apple ID (AltStore with a developer account);
+	     a free Apple ID drops them (LiveContainer/SideStore behaviour), and
+	     the game then runs under the default limit. The IPA the workflow
+	     builds is unsigned; sign it with these entitlements if you can. -->
+	<key>com.apple.developer.kernel.increased-memory-limit</key>
+	<true/>
+	<key>com.apple.developer.kernel.extended-virtual-addressing</key>
+	<true/>
+	<key>application-identifier</key>
+	<string>$(AppIdentifierPrefix)com.car-race-dam.ios</string>
+	<key>get-task-allow</key>
+	<false/>
+</dict>
+</plist>

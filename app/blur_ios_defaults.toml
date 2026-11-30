@@ -1,0 +1,53 @@
+# car-race-dam-ios: the iPhone build's fixed settings, compiled into the IPA
+# (BLUR_BUILTIN_CONFIG=ON for the iOS build; the player's are in blur_ios.toml,
+# written into the app's Documents folder when there is none).
+# Made from app/blur_switch_defaults.toml (the Switch build's fixed settings):
+# same game, same renderer, retuned for an iPhone 11 Pro (A13, 4 GB RAM, 60 Hz):
+# the Metal back end instead of deko3d, 540p with dynamic resolution to 720p,
+# 30 fps cap, SMAA and MSAA off, and the texture/stream budgets halved for the
+# ~2 GB jetsam limit on a free Apple ID (the Switch's 4 GB has no such cap).
+# Keys not listed here keep the Switch defaults' values.
+
+# Renderer: Renut's Direct3D-level renderer on plume (banjo_renderer = "renut").
+banjo_renderer = "renut"
+renut_gpu_backend = "metal"
+
+# Logs go to logs/rex/ in the app's Documents folder. No logs but the crash logs.
+log_level = "error"
+log_file_writer = true
+
+# Frame rate cap: "30" (a steady pace), "60" or "Off".
+frame_cap = "30"
+
+# The height of the 3D image: 540 on the phone (1280x720 display is not the
+# phone's; the HUD and text are drawn at the display's resolution).
+banjo_renut_render_height_handheld = 540
+
+# Dynamic resolution: the 3D image between 540 and 720 lines, stepping down
+# when a frame would miss the cap and back up when there is room.
+banjo_renut_dynamic_resolution = true
+
+# SMAA edge smoothing on the 3D image (the HUD and text stay sharp). Off on
+# the phone: it costs GPU time the A13 needs for the game itself.
+banjo_renut_smaa = false
+
+# The game's own edge smoothing (MSAA, 4x on the Xbox 360): 1 = none.
+msaa_level = 1
+
+# Textures the game keeps showing long after drawing them are retired when
+# idle, so the working set stays inside the jetsam limit.
+banjo_native_resolved_retire_idle = true
+
+# Texture and stream-cache budgets, halved from the Switch build's 384/128 MB:
+# the phone has 4 GB total and the app's jetsam limit is ~2 GB on a free
+# Apple ID, and the guest's memory and everything of the CPU's share it.
+banjo_renut_textures_reserve_mb = 192
+banjo_renut_stream_cache_mb = 64
+
+# No profiler windows on the phone (they cost a core redrawing their graphs);
+# the logs are written as before.
+banjo_show_profiler = false
+banjo_show_fps = false
+banjo_stall_watch_seconds = 0
+switch_profile_stacks = false
+banjo_cpu_profiler = false
