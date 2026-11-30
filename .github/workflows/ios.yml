@@ -57,28 +57,24 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Get the game data (private data repository)
+      - name: Get the codegen inputs (private data repository)
+        # Only what codegen needs: default.xex + default.xexp (15 MB). The
+        # full game data (5.7 GB, release "game-data") is not needed to build:
+        # the IPA ships no game data — the player copies their own copy into
+        # the app on first start, as the Luigi's Mansion iOS build does.
         run: |
           mkdir -p "$RUNNER_TEMP/gamedata" "$RUNNER_TEMP/out"
-          gh release download game-data --repo "$DATA_REPO" -p 'game-data.tar.*' -D "$RUNNER_TEMP/gamedata" --clobber
+          gh release download codegen-data --repo "$DATA_REPO" -p 'default.xex' -p 'default.xexp' -p 'SHA256SUMS' -D "$RUNNER_TEMP/gamedata" --clobber
           ls -lh "$RUNNER_TEMP/gamedata"
           cd "$RUNNER_TEMP/gamedata"
-          got=$(cat game-data.tar.00 game-data.tar.01 game-data.tar.02 game-data.tar.03 | shasum -a 256 | cut -d' ' -f1)
-          want=$(cut -d' ' -f1 game-data.tar.sha256)
-          echo "game-data.tar SHA-256: $got (expected $want)"
-          [ "$got" = "$want" ] || { echo "::error::game-data.tar SHA-256 mismatch"; exit 1; }
-          cat game-data.tar.00 game-data.tar.01 game-data.tar.02 game-data.tar.03 > game-data.tar
-          tar -xf game-data.tar
-          echo "disc files: $(find disc -type f | wc -l), TU2 files: $(find tu2 -type f | wc -l)"
-          test -f disc/default.xex && test -f tu2/default.xexp || { echo "::error::game data is missing default.xex or default.xexp"; exit 1; }
+          shasum -a 256 -c SHA256SUMS
 
       - name: Stage the assets for codegen
         run: |
           mkdir -p app/assets
-          cp -R "$RUNNER_TEMP/gamedata/disc/." app/assets/
-          cp "$RUNNER_TEMP/gamedata/tu2/default.xexp" app/assets/default.xexp
+          cp "$RUNNER_TEMP/gamedata/default.xex" app/assets/default.xex
+          cp "$RUNNER_TEMP/gamedata/default.xexp" app/assets/default.xexp
           ls -lh app/assets/default.xex app/assets/default.xexp
-          echo "assets files: $(find app/assets -type f | wc -l)"
 
       - name: Tools (Xcode, Ninja, Python)
         run: |
