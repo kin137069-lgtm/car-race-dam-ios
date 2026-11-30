@@ -115,11 +115,11 @@ jobs:
               --enable-avcodec --enable-avutil --enable-avformat \
               --enable-decoder=xmaframes --enable-demuxer=wav
             # ffversion.h is made by the FFmpeg build, not by configure, but
-            # libavutil/utils.c and libavcodec/avcodec.c include it — make it
-            # with FFmpeg's own version script.
-            sh ffbuild/version.sh . ffversion.h
+            # libavutil/utils.c and libavcodec/avcodec.c include it as
+            # libavutil/ffversion.h — make it there with FFmpeg's own script.
+            sh ffbuild/version.sh . libavutil/ffversion.h
             cat config_masseffect_wmv3.h >> config.h
-            ls -lh config.h libavutil/avconfig.h ffversion.h
+            ls -lh config.h libavutil/avconfig.h libavutil/ffversion.h
             grep -c "CONFIG_WMV3_DECODER 1" config.h
           } 2>&1 | tee "$RUNNER_TEMP/out/03-ffmpeg-configure.log"
 
