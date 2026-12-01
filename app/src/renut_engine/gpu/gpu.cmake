@@ -63,12 +63,25 @@ target_include_directories(renut_smolv PUBLIC "${RENUT_SMOLV_DIR}")
 set_target_properties(renut_smolv PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # ---------------------------------------------------------------------------
-# DXC: the copy vendored with XenosRecomp covers Windows and Linux.
+# DXC: the copy vendored with XenosRecomp covers Windows, Linux and macOS.
+# The binaries are NOT in git — build them with
+# app/thirdparty/reblue-XenosRecomp/thirdparty/dxc-bin/build-macos.sh
+# (macOS) or fetch the platform's prebuilt DXC; the CI workflow builds it
+# from source (cached) and drops it into bin/<arch> + lib/<arch>.
 # ---------------------------------------------------------------------------
-set(RENUT_DXC_BIN_DIR "${RENUT_XENOS_RECOMP_DIR}/thirdparty/dxc-bin/bin/x64")
 if(CMAKE_HOST_WIN32)
+    set(RENUT_DXC_BIN_DIR "${RENUT_XENOS_RECOMP_DIR}/thirdparty/dxc-bin/bin/x64")
     set(RENUT_DXC "${RENUT_DXC_BIN_DIR}/dxc.exe")
+elseif(CMAKE_HOST_APPLE)
+    if(CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "arm64|aarch64")
+        set(RENUT_DXC_ARCH arm64)
+    else()
+        set(RENUT_DXC_ARCH x64)
+    endif()
+    # The macOS binary finds libdxcompiler next to it.
+    set(RENUT_DXC env "DYLD_LIBRARY_PATH=${RENUT_XENOS_RECOMP_DIR}/thirdparty/dxc-bin/lib/${RENUT_DXC_ARCH}" "${RENUT_XENOS_RECOMP_DIR}/thirdparty/dxc-bin/bin/${RENUT_DXC_ARCH}/dxc-macos")
 else()
+    set(RENUT_DXC_BIN_DIR "${RENUT_XENOS_RECOMP_DIR}/thirdparty/dxc-bin/bin/x64")
     # The Linux binary finds libdxcompiler next to it.
     set(RENUT_DXC env "LD_LIBRARY_PATH=${RENUT_XENOS_RECOMP_DIR}/thirdparty/dxc-bin/lib/x64" "${RENUT_DXC_BIN_DIR}/dxc-linux")
 endif()
