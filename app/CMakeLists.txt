@@ -288,8 +288,26 @@ else()
         src/profiler/nfsmw_perfil_pc.cpp)
 endif()
 
+# car-race-dam-ios: iOS has no Vulkan (the SDK's Vulkan stack is off, so its
+# headers and loader are absent), and the native (PM4/Vulkan) renderer cannot
+# run there. It is off for this game anyway (masseffect_renderer_native stays
+# false; the Renut/Metal renderer is the only one on iOS), so its
+# Vulkan-dependent sources are excluded and me_native_system_ios.cpp stubs
+# the me::native entry points the app still links (renut_app.h:205-206).
+# The portable native-renderer files stay: me_ring_wait.cpp (Notify/WaitRing
+# Progress), masseffect_native_shaders.cpp, masseffect_shader_library.cpp,
+# me_masseffect_glue.cpp, banjo_renderdoc.cpp, me_pc_stubs.cpp.
+if(REXGLUE_PLATFORM_IOS)
+    list(REMOVE_ITEM RENUT_SOURCES
+        src/me/me_native_system.cpp
+        src/me/masseffect/masseffect_native_draws.cpp
+        src/me/masseffect/masseffect_deferred_recording.cpp
+        src/me/masseffect/masseffect_native_targets.cpp
+        src/me/masseffect/masseffect_native_textures_pool.cpp)
+    list(APPEND RENUT_SOURCES src/me/me_native_system_ios.cpp)
+endif()
+
 if(WIN32)
-list(APPEND RENUT_SOURCES icon/app.rc)
     add_executable(renut WIN32 ${RENUT_SOURCES})
 else()
     add_executable(renut ${RENUT_SOURCES})
