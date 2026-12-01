@@ -11,11 +11,12 @@
 # workflow caches the two outputs, so this runs once per DXC version.
 #
 # Usage: tools/build_dxc_macos_arm64.sh [dxc-version] [dxc-bin-dir]
-#   dxc-version defaults to v1.8.2405 (v1.7.2403, the old default in
-#   dxc-bin/build-macos.sh, has no such tag).
+#   dxc-version defaults to v1.9.2609. (v1.7.2403, the old default in
+#   dxc-bin/build-macos.sh, has no such tag; v1.8.2405 sets CMP0051 OLD,
+#   which CMake 4.x no longer supports — v1.9.2609 dropped that block.)
 set -euo pipefail
 
-VERSION="${1:-v1.8.2405}"
+VERSION="${1:-v1.9.2609}"
 DXC_BIN_DIR="${2:-$(dirname "$0")/../app/thirdparty/reblue-XenosRecomp/thirdparty/dxc-bin}"
 DXC_BIN_DIR="$(cd "$DXC_BIN_DIR" && pwd)"
 

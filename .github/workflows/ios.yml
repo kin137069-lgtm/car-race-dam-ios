@@ -103,12 +103,12 @@ jobs:
           path: |
             app/thirdparty/reblue-XenosRecomp/thirdparty/dxc-bin/bin/arm64
             app/thirdparty/reblue-XenosRecomp/thirdparty/dxc-bin/lib/arm64
-          key: dxc-macos-arm64-v1.8.2405
+          key: dxc-macos-arm64-v1.9.2609
 
       - name: DXC for macOS arm64 (build from source if not cached)
         run: |
           chmod +x tools/build_dxc_macos_arm64.sh
-          tools/build_dxc_macos_arm64.sh v1.8.2405 2>&1 | tee "$RUNNER_TEMP/out/03b-dxc-build.log"
+          tools/build_dxc_macos_arm64.sh v1.9.2609 2>&1 | tee "$RUNNER_TEMP/out/03b-dxc-build.log"
           test -x app/thirdparty/reblue-XenosRecomp/thirdparty/dxc-bin/bin/arm64/dxc-macos
           test -f app/thirdparty/reblue-XenosRecomp/thirdparty/dxc-bin/lib/arm64/libdxcompiler.dylib
 
