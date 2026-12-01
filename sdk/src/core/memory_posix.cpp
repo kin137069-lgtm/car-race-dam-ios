@@ -21,11 +21,17 @@
 
 #include <fcntl.h>
 
-#if REX_PLATFORM_MAC
+// mach_vm.h is not supported on iOS at all (the iOS SDK's copy is a stub
+// that #errors), and mach_vm_region does not exist there, so the Mach branch
+// of QueryProtect is macOS-only. REX_PLATFORM_MAC is 1 on iOS too (Apple's
+// TARGET_OS_MAC is the umbrella for all Apple platforms), so iOS has to be
+// excluded explicitly. The other REX_PLATFORM_MAC blocks in this file (shm
+// name limit, W^X, MAP_JIT) are correct on iOS and stay enabled.
+#if REX_PLATFORM_MAC && !REX_PLATFORM_IOS
 #include <mach/mach.h>
 #include <mach/mach_vm.h>
 #include <mach/vm_region.h>
-#endif  // REX_PLATFORM_MAC
+#endif  // REX_PLATFORM_MAC && !REX_PLATFORM_IOS
 
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -375,7 +381,7 @@ bool Protect(void* base_address, size_t length, PageAccess access, PageAccess* o
 }
 
 bool QueryProtect(void* base_address, size_t& length, PageAccess& access_out) {
-#if REX_PLATFORM_MAC
+#if REX_PLATFORM_MAC && !REX_PLATFORM_IOS
   mach_vm_address_t address = reinterpret_cast<mach_vm_address_t>(base_address);
   mach_vm_size_t region_size = 0;
   vm_region_basic_info_data_64_t info;
