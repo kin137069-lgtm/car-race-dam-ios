@@ -38,6 +38,11 @@
 
 #include <rex/filesystem/xmo.h>  // culdcept-nx (2026-11-20)
 
+#if defined(__ARM_FEATURE_CRC32)
+#include <arm_acle.h>  // __crc32cd/__crc32cb (the ACLE names; the GCC
+// __builtin_aarch64_crc32c* names do not exist in AppleClang)
+#endif
+
 #include "xmo_opus.h"
 
 #if defined(__aarch64__) && !REX_ARCH_AMD64
@@ -656,10 +661,10 @@ uint64_t PacketKey(uint64_t seed, const uint8_t* data, size_t size) {
     uint64_t v0, v1;
     std::memcpy(&v0, data + i, 8);
     std::memcpy(&v1, data + i + 8, 8);
-    a = __builtin_aarch64_crc32cx(a, v0);
-    b = __builtin_aarch64_crc32cx(b, v1);
+    a = __crc32cd(a, v0);
+    b = __crc32cd(b, v1);
   }
-  for (; i < size; ++i) a = __builtin_aarch64_crc32cb(a, data[i]);
+  for (; i < size; ++i) a = __crc32cb(a, data[i]);
   return (uint64_t(b) << 32 | a) ^ seed * 0x9E3779B97F4A7C15ull;
 #else
   uint64_t h = seed * 0x9E3779B97F4A7C15ull ^ size;

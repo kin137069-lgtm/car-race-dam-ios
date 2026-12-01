@@ -34,6 +34,11 @@
 #include <rex/system/xmemory.h>
 #if defined(__SWITCH__)
 #include <unistd.h>  // banjo-nx (2026-10-28): sbrk (the heap's room, AdvanceStreamCacheFrameLocked)
+
+#if defined(__ARM_FEATURE_CRC32)
+#include <arm_acle.h>  // __crc32cd (the ACLE name; the GCC
+// __builtin_aarch64_crc32c* names do not exist in AppleClang)
+#endif
 extern "C" char *fake_heap_end;  // libnx: the end of the malloc heap
 #endif
 
@@ -10850,12 +10855,12 @@ uint64_t RenderStateIdLocked(const u32 rs[20], const Targets &t) {
     for (u32 i = 0; i < 20; i += 2) {
       uint64_t w;
       std::memcpy(&w, rs + i, 8);
-      c = __builtin_aarch64_crc32cx(c, w);
+      c = __crc32cd(c, w);
     }
     for (u32 i = 0; i < 8; i += 2) {
       uint64_t w;
       std::memcpy(&w, sig + i, 8);
-      c = __builtin_aarch64_crc32cx(c, w);
+      c = __crc32cd(c, w);
     }
     slot = (c ^ (c >> 8) ^ (c >> 16) ^ (c >> 24)) & 0xFFu;
   } else
