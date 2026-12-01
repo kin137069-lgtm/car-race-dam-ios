@@ -1695,6 +1695,10 @@ REXCVAR_DEFINE_INT32(masseffect_native_textures_binding_thread_priority, 0x2D, "
                      "audio (0x2B) and presentation (0x2C) slots. It sleeps in the ioctl almost all the time")
     .range(0x2C, 0x3B)
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+// from app/src/me/masseffect/masseffect_native_draws.cpp:440 (constexpr there;
+// the constant is the default of the cvar below, and the excluded file that
+// defined it is not in the iOS build)
+constexpr int32_t kTexturesMbMaxByDefault = 512;
 // from app/src/me/masseffect/masseffect_native_draws.cpp
 REXCVAR_DEFINE_INT32(masseffect_native_textures_mb_max, kTexturesMbMaxByDefault, "MASSEFFECT",
                      "Native renderer: MB of textures above which those unused for the longest time are released "
