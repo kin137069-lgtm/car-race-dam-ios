@@ -97,8 +97,11 @@ jobs:
         # compiled with dxc — but the prebuilt DXC releases are Windows/Linux
         # only and the binaries are NOT in git, so macOS has to build DXC
         # from source (~25-40 min). Cache the two outputs so it only builds
-        # once per DXC version.
-        uses: actions/cache@v4
+        # once per DXC version. Restore + save are separate steps: the plain
+        # actions/cache post-save was skipped in run 12 (job failed later),
+        # so the cache never landed — saving right after the build fixes it.
+        id: dxc-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             app/thirdparty/reblue-XenosRecomp/thirdparty/dxc-bin/bin/arm64
@@ -111,6 +114,15 @@ jobs:
           tools/build_dxc_macos_arm64.sh v1.9.2609 2>&1 | tee "$RUNNER_TEMP/out/03b-dxc-build.log"
           test -x app/thirdparty/reblue-XenosRecomp/thirdparty/dxc-bin/bin/arm64/dxc-macos
           test -f app/thirdparty/reblue-XenosRecomp/thirdparty/dxc-bin/lib/arm64/libdxcompiler.dylib
+
+      - name: DXC for macOS arm64 (save to cache)
+        if: steps.dxc-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            app/thirdparty/reblue-XenosRecomp/thirdparty/dxc-bin/bin/arm64
+            app/thirdparty/reblue-XenosRecomp/thirdparty/dxc-bin/lib/arm64
+          key: dxc-macos-arm64-v1.9.2609
 
       - name: FFmpeg headers (configure in the tree)
         # The SDK builds FFmpeg from source, but its generated headers
