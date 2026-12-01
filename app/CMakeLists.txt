@@ -1072,10 +1072,19 @@ endif()
 # them in its single include folder; when the SDK is built from source
 # (REXSDK_DIR) they are private to rexruntime, so add them here.
 # SPIR-V initializers of the native renderer's EDRAM transfer / utility shaders (src/me/masseffect/shaders), compiled
-# on the host with glslangValidator (tools/build_glslang.bat builds it from the SDK's glslang). For the Switch build
-# the same host tool is used: SPIR-V is platform independent.
-set(BANJO_GLSLANG_VALIDATOR "${CMAKE_CURRENT_SOURCE_DIR}/../out/glslang/StandAlone/glslangValidator.exe"
-    CACHE FILEPATH "Host glslangValidator")
+# on the host with glslangValidator (tools/build_glslang.bat builds it from the SDK's glslang on Windows). For the
+# Switch build the same host tool is used: SPIR-V is platform independent. On macOS/Linux the validator comes from
+# the system (macOS: brew install glslang) or a -DBANJO_GLSLANG_VALIDATOR=... override.
+if(WIN32)
+  set(BANJO_GLSLANG_VALIDATOR "${CMAKE_CURRENT_SOURCE_DIR}/../out/glslang/StandAlone/glslangValidator.exe"
+      CACHE FILEPATH "Host glslangValidator")
+else()
+  find_program(BANJO_GLSLANG_VALIDATOR glslangValidator
+      DOC "Host glslangValidator")
+  if(NOT BANJO_GLSLANG_VALIDATOR)
+    message(FATAL_ERROR "glslangValidator not found: install it (macOS: brew install glslang) or pass -DBANJO_GLSLANG_VALIDATOR=/path/to/glslangValidator")
+  endif()
+endif()
 set(BANJO_GENERATED_SHADER_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated-shaders")
 set(BANJO_EDRAM_SHADER_INCLUDES)
 foreach(_shader masseffect_edram_7e3_to_rgba8 masseffect_edram_rgba8_to_7e3 masseffect_edram_16f_to_16f me_resolve_exp_bias me_edram_depth_to_rgba8 me_edram_depth_to_16f me_edram_import me_edram_color_to_depth me_edram_depth_to_depth me_edram_depth_to_stencil me_edram_color_to_stencil me_edram_depth_to_depth_msaa2 me_edram_depth_msaa2_to_depth_1x me_edram_depth_to_stencil_msaa2 me_edram_depth_msaa2_to_stencil_1x me_edram_raw64_to_rgba8 me_edram_rgba8_to_raw64 me_edram_raw64_to_16f me_edram_16f_to_raw64 me_edram_raw64_to_raw64 me_edram_depth_to_raw64 me_edram_raw64_to_depth me_depth_resolve_guestspace me_depth_resolve_guestspace_msaa2 me_edram_stencil_to_buffer me_edram_stencil_msaa2_to_buffer me_edram_color_stencil_to_buffer me_edram_color_to_color me_edram_r64_to_r64 sa2_resolve_copy)

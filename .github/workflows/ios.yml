@@ -87,10 +87,15 @@ jobs:
           sudo xcode-select -s /Applications/Xcode_26.3.app
           xcodebuild -version
           brew list ninja >/dev/null 2>&1 || brew install ninja
+          # glslangValidator compiles the native renderer's EDRAM shaders to
+          # SPIR-V at build time (app/CMakeLists.txt); the Windows .exe path
+          # it defaults to does not exist on macOS.
+          brew list glslang >/dev/null 2>&1 || brew install glslang
           python3 -m venv .venv
           .venv/bin/pip install -q xxhash Pillow
           cmake --version | head -1
           ninja --version
+          glslangValidator --version | head -1
 
       - name: DXC for macOS arm64 (restore from cache)
         # XenosRecomp links libdxcompiler.dylib and the host shaders are
@@ -217,6 +222,7 @@ jobs:
             -DREXGLUE_PLATFORM_IOS=ON \
             -DREXSDK_DIR="$PWD/sdk" \
             -DPython3_EXECUTABLE="$PWD/.venv/bin/python" \
+            -DBANJO_GLSLANG_VALIDATOR="$(brew --prefix)/bin/glslangValidator" \
             > "$RUNNER_TEMP/out/ios-configure.log" 2>&1
           echo "configure exit status $?"
           tail -n 60 "$RUNNER_TEMP/out/ios-configure.log"
