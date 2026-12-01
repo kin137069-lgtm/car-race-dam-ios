@@ -16,6 +16,7 @@
 #endif
 
 #include <rex/exception_handler.h>
+#include <rex/platform.h>
 
 #if REX_PLATFORM_LINUX || REX_PLATFORM_MAC
 
@@ -27,7 +28,6 @@
 #include <rex/assert.h>
 #include <rex/logging.h>
 #include <rex/math.h>
-#include <rex/platform.h>
 
 #include <ucontext.h>
 

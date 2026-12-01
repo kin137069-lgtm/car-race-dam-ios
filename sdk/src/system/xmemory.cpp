@@ -9,6 +9,8 @@
  * @modified    Tom Clay, 2026 - Adapted for ReXGlue runtime
  */
 
+#include <rex/platform.h>
+
 #include <algorithm>
 #include <cstring>
 #include <utility>
@@ -16,7 +18,6 @@
 #if REX_PLATFORM_MAC
 #include <sys/mman.h>
 #endif
-#include <rex/platform.h>
 #if REX_PLATFORM_WIN32
 #include "../core/platform_win.h"  // port 193: VirtualQuery for the guest crash report
 #endif
