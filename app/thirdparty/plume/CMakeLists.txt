@@ -252,7 +252,12 @@ if(APPLE)
         target_compile_definitions(plume PRIVATE PLUME_APPLE_RETINA_ENABLED)
     endif()
 
-    target_include_directories(plume PRIVATE
+    # PUBLIC, not PRIVATE: plume_metal.h (included by dependents, e.g. the
+    # app's backend.cpp) includes <Metal/Metal.hpp> etc. from metal-cpp, so
+    # dependents need this directory too. (It was PRIVATE upstream, which is
+    # why the iOS build failed with 'Metal/Metal.hpp file not found' — the
+    # app target never got the -I.)
+    target_include_directories(plume PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/contrib/metal-cpp
     )
 endif()
