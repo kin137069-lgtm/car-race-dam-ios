@@ -37,6 +37,7 @@ cmake -B "$WORK/build" -GNinja \
   -C./cmake/caches/PredefinedParams.cmake \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_OSX_ARCHITECTURES=arm64 \
+  -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
   -DSPIRV_BUILD_TESTS=OFF
 ninja -C "$WORK/build" dxc dxcompiler
 
