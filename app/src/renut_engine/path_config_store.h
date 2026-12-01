@@ -3,7 +3,12 @@
 #include <fstream>
 #include <optional>
 #include <string>
+
+#if defined(_WIN32)
 #include <windows.h>
+#else
+#include <rex/filesystem.h>
+#endif
 
 namespace PathConfigStore {
 
@@ -31,10 +36,17 @@ namespace PathConfigStore {
     }
 
     inline std::filesystem::path GetStorePath(const std::string& app_name) {
+#if defined(_WIN32)
         wchar_t exe_path[MAX_PATH] = {};
         GetModuleFileNameW(nullptr, exe_path, MAX_PATH);
         std::filesystem::path dir = std::filesystem::path(exe_path).parent_path();
         return dir / (app_name + ".cfg");
+#else
+        // No exe directory to write next to on macOS/iOS/Linux — and on iOS
+        // the app bundle is read-only anyway. Keep the config in the user's
+        // data folder instead (on iOS, inside the app sandbox).
+        return rex::filesystem::GetUserFolder() / (app_name + ".cfg");
+#endif
     }
 
     inline std::optional<SavedPaths> TryLoad(const std::string& app_name) {
@@ -68,6 +80,10 @@ namespace PathConfigStore {
 
     inline void Save(const std::string& app_name, const SavedPaths& cfg) {
         auto path = GetStorePath(app_name);
+#if !defined(_WIN32)
+        // The user folder may not exist yet (e.g. ~/.local/share on a first run).
+        rex::filesystem::CreateParentFolder(path);
+#endif
         std::ofstream f(path, std::ios::trunc);
         f << "# " << app_name << " path configuration\n";
         f << "game_data_root   = " << Quote(cfg.game_data_root.string()) << "\n";

@@ -7,8 +7,10 @@
 #include <filesystem>
 #include <functional>
 #include <string>
+#if defined(_WIN32)
 #include <shobjidl.h>
 #include <windows.h>
+#endif
 
 class PathSetupWizard : public rex::ui::ImGuiDialog {
 public:
@@ -111,6 +113,7 @@ private:
     }
 
     static std::string BrowseForFolder(const char* default_path) {
+#if defined(_WIN32)
         std::string result;
         IFileDialog* dlg = nullptr;
         if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr,
@@ -153,6 +156,12 @@ private:
 
         dlg->Release();
         return result;
+#else
+        // No native folder picker on macOS/iOS/Linux — the Browse button is a
+        // no-op and the user types the path into the text field instead.
+        (void)default_path;
+        return std::string();
+#endif
     }
 
     void TryCommit() {
