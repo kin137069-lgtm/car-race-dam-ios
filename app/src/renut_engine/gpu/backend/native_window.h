@@ -13,6 +13,8 @@ namespace renut::gpu {
 // Windows: the HWND of this process's game window (the SDK's SDL window).
 // Linux: the Xlib display + window of the SDL window (plume's Linux Vulkan
 // surface is Xlib, so SDL is pinned to its X11 driver).
+// Apple: the native window (NSWindow / UIWindow) plus the CAMetalLayer from
+// SDL_Metal_CreateView, which plume's Metal swapchain draws into.
 bool GetNativeRenderWindow(plume::RenderWindow &out);
 
 // The game window's client area, in pixels.

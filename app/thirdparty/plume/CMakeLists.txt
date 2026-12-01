@@ -70,9 +70,15 @@ if(APPLE)
     list(APPEND PLUME_SOURCES
         plume_metal.cpp
         plume_metal.h
-        plume_apple.mm
         plume_apple.h
     )
+    # plume_apple.mm is the macOS Cocoa/NSWindow implementation — AppKit and
+    # IOKit do not exist on iOS, so iOS uses the UIKit implementation instead.
+    if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+        list(APPEND PLUME_SOURCES plume_apple_ios.mm)
+    else()
+        list(APPEND PLUME_SOURCES plume_apple.mm)
+    endif()
 elseif(WIN32)
     list(APPEND PLUME_SOURCES
         plume_d3d12.cpp

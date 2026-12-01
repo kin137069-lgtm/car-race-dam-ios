@@ -90,6 +90,78 @@ bool GetRenderWindowPixelSize(uint32_t &width, uint32_t &height) {
   return true;
 }
 
+#elif defined(__APPLE__)
+
+#include <SDL3/SDL_metal.h>
+
+namespace {
+
+// The app owns one window.
+SDL_Window *FindGameSdlWindow() {
+  int count = 0;
+  SDL_Window **windows = SDL_GetWindows(&count);
+  SDL_Window *sdl_window = (windows && count > 0) ? windows[0] : nullptr;
+  SDL_free(windows);
+  return sdl_window;
+}
+
+// The SDL metal view is created once and kept for the life of the window:
+// plume's MetalSwapChain draws into its CAMetalLayer, and creating a second
+// view would put a second (empty) layer over the game. GetNativeRenderWindow
+// can be called more than once (video + overlay), so reuse the same view.
+SDL_MetalView g_metal_view = nullptr;
+
+} // namespace
+
+// Apple: plume's RenderWindow is {void* window; void* view;} — the native
+// window (NSWindow on macOS, UIWindow on iOS) plus the CAMetalLayer that
+// plume's Metal swapchain draws into. Both come from SDL: the window from the
+// window properties, the layer from SDL_Metal_CreateView/GetLayer.
+// NOTE: SDL_Metal_CreateView is documented as main-thread-only; this relies
+// on CreateHostDevice running on the main thread (as on the other targets).
+bool GetNativeRenderWindow(plume::RenderWindow &out) {
+  SDL_Window *sdl_window = FindGameSdlWindow();
+  if (!sdl_window) {
+    RGPU_ERROR("No SDL window for the Metal surface");
+    return false;
+  }
+
+  const SDL_PropertiesID props = SDL_GetWindowProperties(sdl_window);
+  out.window = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr);
+  if (!out.window) {
+    out.window =
+        SDL_GetPointerProperty(props, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
+  }
+  if (!out.window) {
+    RGPU_ERROR("SDL window has no native window handle");
+    return false;
+  }
+
+  if (!g_metal_view) {
+    g_metal_view = SDL_Metal_CreateView(sdl_window);
+    if (!g_metal_view) {
+      RGPU_ERROR("SDL_Metal_CreateView failed: {}", SDL_GetError());
+      return false;
+    }
+  }
+  out.view = SDL_Metal_GetLayer(g_metal_view);
+  if (!out.view) {
+    RGPU_ERROR("SDL_Metal_GetLayer failed");
+    return false;
+  }
+  return true;
+}
+
+bool GetRenderWindowPixelSize(uint32_t &width, uint32_t &height) {
+  SDL_Window *sdl_window = FindGameSdlWindow();
+  int w = 0, h = 0;
+  if (!sdl_window || !SDL_GetWindowSizeInPixels(sdl_window, &w, &h))
+    return false;
+  width = uint32_t(w);
+  height = uint32_t(h);
+  return true;
+}
+
 #else
 
 namespace {
