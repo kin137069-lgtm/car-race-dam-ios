@@ -12,7 +12,9 @@
 banjo_renderer = "renut"
 renut_gpu_backend = "metal"
 
-# Logs go to logs/rex/ in the app's Documents folder. No logs but the crash logs.
+# Logs go to Documents/logs in the app's container (the Files app shows it):
+# on iOS the .app bundle is read-only, so the usual logs/ next to the
+# executable can never be written. No logs but the crash logs.
 log_level = "error"
 log_file_writer = true
 

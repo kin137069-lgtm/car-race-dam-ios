@@ -336,6 +336,14 @@ public:
         std::function<void(rex::PathConfig)> resume) override
     {
         StartRenutRenderer();
+        // car-race-dam-ios: no wizard (no dialogs were created, e.g. the
+        // renderer is off) and no game path: the base class would fail
+        // ConstructRuntime and the app would exit(1). Stay in the message
+        // loop instead so the app stays open with no game loaded.
+        if (!path_wizard_ && defaults.game_data_root.empty()) {
+            REXLOG_ERROR("No game path given and no path wizard: staying open with no game loaded");
+            return std::nullopt;
+        }
         // renut-ultimate (port 69, 2026-11-10, blur-nx): with no saved paths, a game folder given on the command line or
         // in the toml (or the game_root next to the executable) that holds default.xex is used as given, with no wizard.
         // Before, a new port's first PC run waited for a click on the path dialog, which looked like a hang right after

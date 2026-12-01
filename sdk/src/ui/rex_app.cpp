@@ -20,6 +20,11 @@
 #include <rex/filesystem.h>
 #include <rex/logging/sink.h>
 #include <rex/logging.h>
+#include <rex/platform/env.h>
+
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
 #include <rex/ui/overlay/achievement_toast.h>
 #include <rex/ui/overlay/achievements_overlay.h>
 #include <rex/ui/overlay/console_overlay.h>
@@ -234,7 +239,19 @@ bool ReXApp::SetupEnvironment() {
                                         log_level_str, category_levels);
   if (log_file_cvar.empty()) {
     log_config.app_name = std::string(GetName());
+#if defined(__APPLE__) && defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE
+    // car-race-dam-ios: the .app bundle is read-only, so logs next to the
+    // executable can never be written (the run-31 build left no logs at
+    // all). Put them in the app's Documents folder instead, which the Files
+    // app shows. HOME is the app container, set by the OS for every app.
+    if (auto home = rex::platform::env::get("HOME")) {
+      log_config.log_dir = (*home + "/Documents/logs");
+    } else {
+      log_config.log_dir = (exe_dir / "logs").string();
+    }
+#else
     log_config.log_dir = (exe_dir / "logs").string();
+#endif
   }
 
   rex::InitLogging(log_config);

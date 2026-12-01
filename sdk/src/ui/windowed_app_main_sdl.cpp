@@ -22,6 +22,14 @@
 #include <rex/ui/windowed_app.h>
 #include <rex/ui/windowed_app_context_sdl.h>
 
+// car-race-dam-ios: SDL's own main. On iOS SDL provides the entry point that
+// creates the application delegate and calls UIApplicationMain, which then
+// calls SDL_main (this file's main, renamed by the header). Without it the
+// binary has no UIKit bootstrap and SDL video init fails, so the app returns
+// EXIT_FAILURE before the path wizard. (The same header is the standard SDL
+// entry on macOS; on Windows this file uses wWinMain, which it leaves alone.)
+#include <SDL3/SDL_main.h>
+
 #if REX_PLATFORM_WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
